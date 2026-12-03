@@ -1,4 +1,4 @@
-import dotenv from "dotenv";
+import "dotenv/config";
 import express, {
   type Application,
   type Request,
@@ -29,9 +29,6 @@ import { getIO, initSocket } from "./lib/socket";
 import { uploadRouter } from "./lib/uploadthing";
 import { createRouteHandler } from "uploadthing/express";
 import uploadthingRouter from "./routes/uploadthing";
-
-// Load environment variables from .env file
-dotenv.config();
 
 // Initialize Express application
 const app: Application = express();
