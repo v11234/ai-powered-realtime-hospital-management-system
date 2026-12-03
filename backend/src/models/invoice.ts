@@ -2,22 +2,26 @@ import mongoose, { Schema, Document } from "mongoose";
 
 export interface IInvoice extends Document {
   patientId: string;
-  polarCheckoutId?: string; // Links to Polar transaction
+  fapshiTransId?: string; // Links to Fapshi transaction
+  paymentMedium?: string; // e.g., "mobile money" | "orange money"
+  paymentLink?: string;
   status: "draft" | "pending_payment" | "paid";
   items: Array<{
     description: string; // e.g., "Chest X-Ray"
     quantity: number;
-    unitPrice: number; // in cents (Polar uses cents)
+    unitPrice: number; // in XAF (FCFA)
     totalPrice: number;
   }>;
-  totalAmount: number; // Sum of all items in cents
+  totalAmount: number; // Sum of all items in XAF (FCFA)
   createdAt: Date;
 }
 
 const InvoiceSchema = new Schema(
   {
     patientId: { type: String, required: true },
-    polarCheckoutId: { type: String },
+    fapshiTransId: { type: String },
+    paymentMedium: { type: String },
+    paymentLink: { type: String },
     status: {
       type: String,
       enum: ["draft", "pending_payment", "paid"],

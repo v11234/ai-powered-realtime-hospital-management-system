@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { getAllInvoices, polarPortalLink } from "@/lib/api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getAllInvoices, verifyInvoicePayment } from "@/lib/api";
 import {
   Table,
   TableBody,
@@ -22,8 +22,8 @@ import { Button } from "@/components/ui/button";
 import {
   Receipt,
   CheckCircle2,
-  ExternalLink,
-  DollarSign,
+  RefreshCw,
+  Banknote,
   Clock,
 } from "lucide-react";
 import { format } from "date-fns";
@@ -39,6 +39,7 @@ export function meta() {
 const FinancialHistory = () => {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const queryClient = useQueryClient();
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["all-invoices", page],
@@ -46,13 +47,18 @@ const FinancialHistory = () => {
     placeholderData: (previousData) => previousData,
   });
 
-  const getPolarPortalLink = useMutation({
-    mutationFn: polarPortalLink,
-    onSuccess: (data) => {
-      window.location.href = data.polarPortalUrl;
+  const verifyPaymentMutation = useMutation({
+    mutationFn: verifyInvoicePayment,
+    onSuccess: (res) => {
+      toast.success(
+        res?.status === "paid"
+          ? "Payment verified as PAID!"
+          : `Fapshi status: ${res?.fapshiStatus || res?.status}`,
+      );
+      queryClient.invalidateQueries({ queryKey: ["all-invoices"] });
     },
     onError: (error: any) => {
-      toast.error(error.message || "Failed to start checkout");
+      toast.error(error.message || "Failed to verify Fapshi payment");
     },
   });
 
@@ -122,7 +128,7 @@ const FinancialHistory = () => {
           <CardContent className="p-6">
             <div className="flex justify-between items-start">
               <div className="p-2 bg-white/20 rounded-xl">
-                <DollarSign size={20} />
+                <Banknote size={20} />
               </div>
               <Badge className="bg-white/20 text-white border-none">
                 +12.5%
@@ -131,13 +137,13 @@ const FinancialHistory = () => {
             <div className="mt-4">
               <p className="text-blue-100 text-sm font-medium">Total Billed</p>
               <h3 className="text-2xl font-black mt-1">
-                $
-                {(
-                  invoices.reduce(
+                {invoices
+                  .reduce(
                     (sum: number, inv: any) => sum + (inv.totalAmount || 0),
                     0,
-                  ) / 100
-                ).toLocaleString()}
+                  )
+                  .toLocaleString()}{" "}
+                XAF
               </h3>
             </div>
           </CardContent>
@@ -212,7 +218,7 @@ const FinancialHistory = () => {
                   </TableHead>
                   <TableHead className="font-bold text-center">Date</TableHead>
                   <TableHead className="text-right pr-6 font-bold">
-                    Polar Reference
+                    Fapshi Reference
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -254,7 +260,7 @@ const FinancialHistory = () => {
                         </div>
                       </TableCell>
                       <TableCell className="text-center font-black text-slate-900 dark:text-white">
-                        ${(inv.totalAmount / 100).toFixed(2)}
+                        {Number(inv.totalAmount || 0).toLocaleString()} XAF
                       </TableCell>
                       <TableCell className="text-center">
                         {getStatusBadge(inv.status)}
@@ -265,18 +271,22 @@ const FinancialHistory = () => {
                           : "---"}
                       </TableCell>
                       <TableCell className="text-right pr-6">
-                        {inv.polarCheckoutId ? (
+                        {inv.fapshiTransId ? (
                           <div className="flex items-center justify-end gap-2 text-[11px] font-mono text-slate-400">
-                            <span>{inv.polarCheckoutId.slice(0, 8)}...</span>
-                            <Button
-                              size={"icon"}
-                              disabled={getPolarPortalLink.isPending}
-                              onClick={() =>
-                                getPolarPortalLink.mutate(inv.user._id)
-                              }
-                            >
-                              <ExternalLink size={14} />
-                            </Button>
+                            <span>{inv.fapshiTransId.slice(0, 10)}...</span>
+                            {inv.status !== "paid" && (
+                              <Button
+                                size={"icon"}
+                                variant={"outline"}
+                                title="Verify Fapshi payment status"
+                                disabled={verifyPaymentMutation.isPending}
+                                onClick={() =>
+                                  verifyPaymentMutation.mutate(inv._id)
+                                }
+                              >
+                                <RefreshCw size={14} />
+                              </Button>
+                            )}
                           </div>
                         ) : (
                           <span className="text-xs text-slate-300 italic">

@@ -3,16 +3,20 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "watch": "bun --watch index.ts",
+    "watch": "tsx watch src/server.ts",
     "start:ngrok": "ngrok http 5000",
     "start:inngest": "npx inngest-cli@latest dev",
-    "start:server": "nodemon --exec bun run src/server.ts",
-    "dev": "concurrently -c \"blue,magenta,cyan\" -n \"SERVER,NGROK,INNGEST\" \"bun run start:server\" \"bun run start:ngrok\" \"npm run start:inngest\""
+    "start:server": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "dev": "concurrently -c \"blue,magenta,cyan\" -n \"SERVER,NGROK,INNGEST\" \"npm run start:server\" \"npm run start:ngrok\" \"npm run start:inngest\""
   },
   "devDependencies": {
-    "@types/bun": "latest",
+    "@types/node": "^22",
     "concurrently": "^9.2.1",
-    "nodemon": "^3.1.14"
+    "nodemon": "^3.1.14",
+    "tsx": "^4.19.3",
+    "typescript": "^5.9.2"
   },
   "peerDependencies": {
     "typescript": "^5"
@@ -20,8 +24,6 @@
   "dependencies": {
     "@better-auth/mongo-adapter": "^1.5.3",
     "@google/generative-ai": "^0.24.1",
-    "@polar-sh/better-auth": "^1.8.3",
-    "@polar-sh/sdk": "^0.46.4",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",

@@ -1,11 +1,13 @@
-import { useParams } from "react-router";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useParams, useSearchParams } from "react-router";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth-client";
 import {
   getUserById,
   getMyActiveInvoice,
   createCheckoutSession,
   getBillingHistory,
+  verifyInvoicePayment,
 } from "@/lib/api";
 import {
   Card,
@@ -35,12 +37,37 @@ export function meta() {
 
 const Profile = () => {
   const { id } = useParams<{ id: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
   const { data: session, isPending: sessionLoading } = authClient.useSession();
   const loggedInUser = session?.user;
 
   const targetUserId = id || loggedInUser?.id;
   const isViewingOwnProfile = loggedInUser?.id === targetUserId;
   const isAdmin = loggedInUser?.role === "admin";
+
+  // Verify Fapshi payment when redirected back after checkout
+  const fapshiInvoiceParam = searchParams.get("fapshi_invoice");
+  useEffect(() => {
+    if (!fapshiInvoiceParam) return;
+    verifyInvoicePayment(fapshiInvoiceParam)
+      .then((res) => {
+        if (res?.status === "paid") {
+          toast.success("Mobile Money payment confirmed!");
+        } else if (res?.fapshiStatus === "PENDING") {
+          toast.info("Payment is still processing. Refresh shortly.");
+        }
+        queryClient.invalidateQueries({ queryKey: ["my-invoice"] });
+        queryClient.invalidateQueries({ queryKey: ["billing-history"] });
+      })
+      .catch(() => {
+        // Silently ignore if not yet confirmed
+      })
+      .finally(() => {
+        searchParams.delete("fapshi_invoice");
+        setSearchParams(searchParams, { replace: true });
+      });
+  }, [fapshiInvoiceParam]);
 
   // 1. Fetch Profile User
   const { data: profileUser, isLoading: profileLoading } = useQuery({
@@ -179,7 +206,7 @@ const Profile = () => {
                   </div>
                   {invoice && (
                     <span className="text-xl font-black">
-                      ${(invoice.totalAmount / 100).toFixed(2)}
+                      {Number(invoice.totalAmount || 0).toLocaleString()} XAF
                     </span>
                   )}
                 </div>
@@ -200,7 +227,10 @@ const Profile = () => {
                             className="flex justify-between text-xs text-slate-400"
                           >
                             <span>{item.description}</span>
-                            <span>${(item.totalPrice / 100).toFixed(2)}</span>
+                            <span>
+                              {Number(item.totalPrice || 0).toLocaleString()}{" "}
+                              XAF
+                            </span>
                           </div>
                         ))}
                       {invoice.status === "paid" ? (
@@ -219,7 +249,7 @@ const Profile = () => {
                             <CreditCard className="mr-2 h-4 w-4" />
                           )}
                           {isDischarged
-                            ? "Pay and Complete Checkout"
+                            ? "Pay with MoMo / Orange Money"
                             : "Awaiting Discharge"}
                         </Button>
                       )}
@@ -263,7 +293,10 @@ const Profile = () => {
                           </div>
                           <div>
                             <p className="text-sm font-bold">
-                              ${(pastInv.totalAmount / 100).toFixed(2)}
+                              {Number(
+                                pastInv.totalAmount || 0,
+                              ).toLocaleString()}{" "}
+                              XAF
                             </p>
                             <p className="text-[10px] text-slate-500 uppercase tracking-wide">
                               Paid on{" "}

@@ -2,7 +2,11 @@ import type { Request, Response } from "express";
 import invoice from "../models/invoice";
 import { fromNodeHeaders } from "better-auth/node";
 import mongoose from "mongoose";
-import { auth, polarClient } from "../lib/auth";
+import { auth } from "../lib/auth";
+import {
+  initiateFapshiPayment,
+  getFapshiPaymentStatus,
+} from "../lib/fapshi";
 
 export const getMyActiveInvoice = async (req: Request, res: Response) => {
   try {
@@ -104,7 +108,7 @@ export const createCheckoutSession = async (req: Request, res: Response) => {
         .json({ message: "Invalid or already paid invoice" });
     }
 
-    // 2. CREATE CHECKOUT USING THE POLAR SDK
+    // 2. Verify authenticated session
     const session = await auth.api.getSession({
       headers: fromNodeHeaders(req.headers),
     });
@@ -113,37 +117,156 @@ export const createCheckoutSession = async (req: Request, res: Response) => {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    const checkout = await polarClient.checkouts.create({
-      externalCustomerId: session.user.id, // Link the checkout to the authenticated user
-      products: [process.env.POLAR_PRODUCT_ID!],
-      prices: {
-        [process.env.POLAR_PRODUCT_ID!]: [
-          {
-            amountType: "fixed",
-            priceAmount: userInvoice.totalAmount, // e.g. 15000 = $150.00 (in cents)
-            priceCurrency: "usd",
-          },
-        ],
-      },
-      metadata: {
-        hospitalInvoiceId: userInvoice._id.toString(),
-        patientId: userInvoice.patientId,
-      },
-      // Where to redirect after success
-      successUrl: `${process.env.FRONTEND_URL}/profile/${userInvoice.patientId}?checkout_id={CHECKOUT_ID}`,
-      returnUrl: `${process.env.FRONTEND_URL}/profile/${userInvoice.patientId}`,
+    const userRole = (session.user as any).role;
+    if (
+      userInvoice.patientId !== session.user.id &&
+      userRole !== "admin" &&
+      userRole !== "superadmin"
+    ) {
+      return res
+        .status(403)
+        .json({ message: "Forbidden: Cannot pay another patient's invoice" });
+    }
+
+    // 3. Initiate Fapshi hosted checkout (MTN MoMo & Orange Money - XAF)
+    const fapshiCheckout = await initiateFapshiPayment({
+      amount: Math.round(userInvoice.totalAmount),
+      email: session.user.email,
+      userId: session.user.id,
+      externalId: userInvoice._id.toString(),
+      redirectUrl: `${process.env.FRONTEND_URL || "http://localhost:5173"}/profile/${userInvoice.patientId}?fapshi_invoice=${userInvoice._id.toString()}`,
+      message: `Hospital Invoice #${userInvoice._id.toString().slice(-6)}`,
     });
 
-    // Redirect customer to checkout.url
-    // 3. Save checkout ID to Mongo
+    // 4. Save Fapshi transaction ID and checkout link to MongoDB
     userInvoice.status = "pending_payment";
-    userInvoice.polarCheckoutId = checkout.id;
+    userInvoice.fapshiTransId = fapshiCheckout.transId;
+    userInvoice.paymentLink = fapshiCheckout.link;
     await userInvoice.save();
 
-    // 4. Return the checkout URL to the frontend
-    res.json({ checkoutUrl: checkout.url });
+    // 5. Return the Fapshi checkout URL to the frontend
+    res.json({
+      checkoutUrl: fapshiCheckout.link,
+      transId: fapshiCheckout.transId,
+    });
+  } catch (error: any) {
+    console.error("Fapshi Checkout Error:", error);
+    res
+      .status(500)
+      .json({ message: error?.message || "Failed to generate payment link" });
+  }
+};
+
+export const handleFapshiWebhook = async (req: Request, res: Response) => {
+  try {
+    const { transId, externalId } = req.body || {};
+
+    if (!transId) {
+      return res.status(400).json({ message: "Missing transId" });
+    }
+
+    // Always verify live transaction status with Fapshi API before updating DB
+    const verified = await getFapshiPaymentStatus(transId);
+
+    const targetInvoice =
+      (externalId && (await invoice.findById(externalId))) ||
+      (verified.externalId && (await invoice.findById(verified.externalId))) ||
+      (await invoice.findOne({ fapshiTransId: transId }));
+
+    if (!targetInvoice) {
+      return res
+        .status(200)
+        .json({ received: true, message: "Invoice not found" });
+    }
+
+    if (verified.status === "SUCCESSFUL") {
+      targetInvoice.status = "paid";
+      targetInvoice.fapshiTransId = transId;
+      if (verified.medium) {
+        targetInvoice.paymentMedium = verified.medium;
+      }
+      await targetInvoice.save();
+
+      const io = req.app.get("io");
+      if (io) {
+        io.emit("invoice_paid", {
+          invoiceId: targetInvoice._id.toString(),
+          patientId: targetInvoice.patientId,
+        });
+      }
+      console.log(
+        `✅ Invoice ${targetInvoice._id} marked as PAID via Fapshi (${verified.medium || "mobile money"})!`,
+      );
+    } else if (verified.status === "FAILED" || verified.status === "EXPIRED") {
+      if (targetInvoice.status !== "paid") {
+        targetInvoice.status = "draft";
+        await targetInvoice.save();
+      }
+    }
+
+    return res.status(200).json({ received: true, status: verified.status });
   } catch (error) {
-    console.error("Polar Checkout Error:", error);
-    res.status(500).json({ error: "Failed to generate payment link" });
+    console.error("Fapshi Webhook Error:", error);
+    return res.status(500).json({ message: "Webhook processing failed" });
+  }
+};
+
+export const verifyInvoicePayment = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const currentUser = (req as any).user;
+
+    const targetInvoice = await invoice.findById(id);
+    if (!targetInvoice) {
+      return res.status(404).json({ message: "Invoice not found" });
+    }
+
+    if (
+      targetInvoice.patientId !== currentUser.id &&
+      currentUser.role !== "admin" &&
+      currentUser.role !== "superadmin"
+    ) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    if (targetInvoice.status === "paid") {
+      return res.json({ status: "paid", invoice: targetInvoice });
+    }
+
+    if (!targetInvoice.fapshiTransId) {
+      return res.json({ status: targetInvoice.status, invoice: targetInvoice });
+    }
+
+    const verified = await getFapshiPaymentStatus(targetInvoice.fapshiTransId);
+
+    if (verified.status === "SUCCESSFUL") {
+      targetInvoice.status = "paid";
+      if (verified.medium) {
+        targetInvoice.paymentMedium = verified.medium;
+      }
+      await targetInvoice.save();
+
+      const io = req.app.get("io");
+      if (io) {
+        io.emit("invoice_paid", {
+          invoiceId: targetInvoice._id.toString(),
+          patientId: targetInvoice.patientId,
+        });
+      }
+    } else if (verified.status === "FAILED" || verified.status === "EXPIRED") {
+      targetInvoice.status = "draft";
+      await targetInvoice.save();
+    }
+
+    return res.json({
+      fapshiStatus: verified.status,
+      status: targetInvoice.status,
+      invoice: targetInvoice,
+    });
+  } catch (error: any) {
+    console.error("Fapshi Verify Error:", error);
+    return res
+      .status(500)
+      .json({ message: error?.message || "Failed to verify payment status" });
   }
 };

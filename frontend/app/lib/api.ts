@@ -216,20 +216,23 @@ export const getAllInvoices = async (data?: {
   page?: number;
   limit?: number;
 }): Promise<PaginatedResponse<invoice>> => {
-  const res = await fetch(`${API_URL}/invoices`, {
+  const params = new URLSearchParams();
+  if (data?.page) params.set("page", String(data.page));
+  if (data?.limit) params.set("limit", String(data.limit));
+  const query = params.toString();
+  const res = await fetch(`${API_URL}/invoices${query ? `?${query}` : ""}`, {
     credentials: "include",
-    body: JSON.stringify(data),
   });
   if (!res.ok) throw new Error("Failed to fetch invoices");
   return res.json();
 };
 
-export const polarPortalLink = async (userId: string) => {
-  const res = await fetch(`${API_URL}/users/polar-portal/${userId}`, {
+export const verifyInvoicePayment = async (invoiceId: string) => {
+  const res = await fetch(`${API_URL}/invoices/${invoiceId}/verify`, {
     method: "GET",
     credentials: "include",
   });
-  if (!res.ok) throw new Error("Failed to fetch polar portal link");
+  if (!res.ok) throw new Error("Failed to verify Fapshi payment status");
   return res.json();
 };
 

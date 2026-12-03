@@ -40,7 +40,7 @@ export const createLabResult = async (req: Request, res: Response) => {
         data: {
           patientId: newLabResult.patient,
           description: `Radiology: ${newLabResult.bodyPart} X-Ray Analysis`,
-          priceInCents: 15000, // $150.00
+          amount: 15000, // 15,000 XAF (FCFA)
         },
       });
       await logActivity(

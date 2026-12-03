@@ -55,8 +55,8 @@ export function RevenueChart() {
         const monthIndex = date.getMonth();
         const monthName = monthNames[monthIndex];
 
-        // 3. Convert cents to dollars (15000 -> 150)
-        const amount = (Number(inv.totalAmount) || 0) / 100;
+        // 3. Amount is stored directly in XAF (FCFA)
+        const amount = Number(inv.totalAmount) || 0;
 
         if (monthName) {
           monthlyTotals[monthName] += amount;
@@ -106,7 +106,7 @@ export function RevenueChart() {
             tickLine={false}
             axisLine={false}
             tick={{ fill: "#94a3b8" }}
-            tickFormatter={(value) => `$${value}`}
+            tickFormatter={(value) => `${Number(value).toLocaleString()} XAF`}
           />
           <Tooltip
             cursor={{ fill: "rgba(0,0,0,0.02)" }}
@@ -115,7 +115,10 @@ export function RevenueChart() {
               border: "1px solid #e2e8f0",
               boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
             }}
-            formatter={(val: number) => [`$${val.toFixed(2)}`, "Revenue"]}
+            formatter={(val: number) => [
+              `${Number(val).toLocaleString()} XAF`,
+              "Revenue",
+            ]}
           />
           <Bar
             dataKey="total"

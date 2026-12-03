@@ -219,8 +219,9 @@ export const addChargeToInvoice = inngest.createFunction(
   { id: "add-medical-charge" },
   { event: "billing/charge.added" },
   async ({ event, step }) => {
-    const { patientId, description, priceInCents } = event.data;
-    if (!patientId || !priceInCents) {
+    const { patientId, description } = event.data;
+    const chargeAmount = Number(event.data.amount ?? event.data.priceInCents);
+    if (!patientId || !chargeAmount) {
       throw new NonRetriableError("Missing required charge information.");
     }
 
@@ -231,15 +232,15 @@ export const addChargeToInvoice = inngest.createFunction(
         inv = new invoice({ patientId, items: [], totalAmount: 0 });
       }
 
-      // 2. Add the itemized charge
+      // 2. Add the itemized charge (in XAF / FCFA)
       inv.items.push({
         description,
         quantity: 1,
-        unitPrice: priceInCents,
-        totalPrice: priceInCents,
+        unitPrice: chargeAmount,
+        totalPrice: chargeAmount,
       });
       // 3. Recalculate Total
-      inv.totalAmount += priceInCents;
+      inv.totalAmount += chargeAmount;
       await inv.save();
     });
 

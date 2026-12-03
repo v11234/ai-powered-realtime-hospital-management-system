@@ -105,15 +105,17 @@ export interface ActivityLog {
 export interface invoice {
   _id: string;
   user: User;
-  polarCheckoutId?: string; // Links to Polar transaction
+  fapshiTransId?: string; // Links to Fapshi transaction
+  paymentMedium?: string; // e.g., "mobile money" | "orange money"
+  paymentLink?: string;
   status: "draft" | "pending_payment" | "paid";
   items: Array<{
     description: string; // e.g., "Chest X-Ray"
     quantity: number;
-    unitPrice: number; // in cents (Polar uses cents)
+    unitPrice: number; // in XAF (FCFA)
     totalPrice: number;
   }>;
-  totalAmount: number; // Sum of all items in cents
+  totalAmount: number; // Sum of all items in XAF (FCFA)
   createdAt: Date;
 }
 
