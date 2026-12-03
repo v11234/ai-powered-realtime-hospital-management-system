@@ -27,8 +27,11 @@ export const notifyUsers = async (
     link,
   });
 
-  //later // 3. Emit a Socket event specifically to update their Bell Icon instantly!
-  getIO().emit(`new_notification_${doctorId}`);
-  getIO().emit(`new_notification_${nurseId}`);
+  // 3. Emit a Socket event specifically to update their Bell Icon instantly (when Socket.IO is active)
+  const io = getIO();
+  if (io) {
+    io.emit(`new_notification_${doctorId}`);
+    io.emit(`new_notification_${nurseId}`);
+  }
 
 }

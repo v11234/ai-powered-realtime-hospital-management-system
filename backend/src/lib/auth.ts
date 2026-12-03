@@ -6,11 +6,29 @@ import { MongoClient } from "mongodb";
 const client = new MongoClient(process.env.MONGO_URI || "");
 const db = client.db();
 
+const vercelUrl = process.env.VERCEL_URL
+  ? `https://${process.env.VERCEL_URL}`
+  : undefined;
+
+const baseURL =
+  process.env.BETTER_AUTH_URL || vercelUrl || "http://localhost:5000";
+
+const trustedOrigins = Array.from(
+  new Set(
+    [
+      process.env.FRONTEND_URL,
+      process.env.BETTER_AUTH_URL,
+      vercelUrl,
+      "http://localhost:5173",
+      "http://localhost:5000",
+    ].filter((origin): origin is string => Boolean(origin)),
+  ),
+);
+
 export const auth = betterAuth({
   database: mongodbAdapter(db),
-  baseURL: process.env.BETTER_AUTH_URL || "http://localhost:5000",
-  // if you comment this out, thunder client will be able to create user, but let add origin on thunder client to test it out
-  trustedOrigins: [process.env.FRONTEND_URL || "http://localhost:5173"],
+  baseURL,
+  trustedOrigins,
   emailAndPassword: { enabled: true },
   plugins: [
     admin({
