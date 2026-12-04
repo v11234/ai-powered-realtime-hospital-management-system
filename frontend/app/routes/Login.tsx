@@ -64,24 +64,26 @@ const Login = () => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-background">
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 bg-gradient-to-br from-background via-background to-primary/5">
       <div className="mb-6 flex items-center gap-3">
-        <div className="bg-primary text-white flex size-10 items-center justify-center rounded-xl shadow-md">
-          <Activity className="size-5" />
+        <div className="bg-primary text-primary-foreground flex size-11 items-center justify-center rounded-xl shadow-lg shadow-primary/25">
+          <Activity className="size-6" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">MedFlow AI</h1>
+          <h1 className="text-2xl font-black tracking-tight">MedFlow AI</h1>
           <p className="text-xs text-muted-foreground">
-            Hospital Management System
+            Smart Hospital Management System
           </p>
         </div>
       </div>
 
-      <SignIn
-        routing="hash"
-        fallbackRedirectUrl="/"
-        signUpFallbackRedirectUrl="/"
-      />
+      <div className="w-full flex justify-center">
+        <SignIn
+          routing="hash"
+          fallbackRedirectUrl="/"
+          signUpFallbackRedirectUrl="/"
+        />
+      </div>
     </div>
   );
 };

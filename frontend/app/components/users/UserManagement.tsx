@@ -175,13 +175,13 @@ const UserManagement = ({ role, title, description }: UserManagementProps) => {
         isOpen={isSheetOpen}
         onClose={() => setIsSheetOpen(false)}
       />
-      <Card className="card shadow-sm">
-        <CardHeader className="flex flex-row items-center justify-between">
+      <Card className="card shadow-sm rounded-xl">
+        <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle>{title}</CardTitle>
             <CardDescription>{description}</CardDescription>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
             <GlobalSearch
               search={search}
               setSearch={setSearch}
@@ -191,7 +191,7 @@ const UserManagement = ({ role, title, description }: UserManagementProps) => {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="rounded-md border border-zinc-300 dark:border-zinc-700">
+          <div className="rounded-lg border overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow className="">

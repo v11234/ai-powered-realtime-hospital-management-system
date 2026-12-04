@@ -123,9 +123,9 @@ const FinancialHistory = () => {
       </div>
 
       {/* --- FINANCIAL OVERVIEW CARDS --- */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="card shadow-sm rounded-xl">
-          <CardContent className="p-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        <Card className="bg-gradient-to-br from-blue-600 to-indigo-700 text-white border-none shadow-md rounded-xl">
+          <CardContent className="p-5 sm:p-6">
             <div className="flex justify-between items-start">
               <div className="p-2 bg-white/20 rounded-xl">
                 <Banknote size={20} />
@@ -190,7 +190,7 @@ const FinancialHistory = () => {
       </div>
       {/* --- MAIN TABLE --- */}
       <Card className="card shadow-sm rounded-xl overflow-hidden">
-        <CardHeader className="flex justify-between">
+        <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="">
             <CardTitle className="text-lg">Recent Invoices</CardTitle>
             <CardDescription>
@@ -205,7 +205,7 @@ const FinancialHistory = () => {
           />
         </CardHeader>
         <CardContent className="">
-          <div className="rounded-md border">
+          <div className="rounded-lg border overflow-x-auto">
             <Table>
               <TableHeader className="">
                 <TableRow>

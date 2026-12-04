@@ -24,6 +24,9 @@ import {
 import notificationRouter from "./routes/notification";
 import labResultsRouter from "./routes/labResults";
 import invoiceRouter from "./routes/invoice";
+import pharmacyRouter from "./routes/pharmacy";
+import appointmentRouter from "./routes/appointment";
+import settingsRouter from "./routes/settings";
 import { getIO, initSocket } from "./lib/socket";
 import { uploadRouter } from "./lib/uploadthing";
 import { createRouteHandler } from "uploadthing/express";
@@ -135,6 +138,9 @@ app.use("/api/activity-logs", activityLogRouter);
 app.use("/api/notifications", notificationRouter);
 app.use("/api/lab-results", labResultsRouter);
 app.use("/api/invoices", invoiceRouter);
+app.use("/api/pharmacy", pharmacyRouter);
+app.use("/api/appointments", appointmentRouter);
+app.use("/api/settings", settingsRouter);
 // inngest API route
 app.use(
   "/api/inngest",

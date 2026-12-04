@@ -18,8 +18,18 @@ import { checkRole } from "../middleware/checkRole";
 userRouter.get(
   "/",
   requireAuth,
-  checkRole(["admin", "doctor", "nurse"]),
+  checkRole(["admin", "doctor", "nurse", "pharmacist", "lab_tech"]),
   fetchAllUsers,
+);
+userRouter.get(
+  "/doctors",
+  requireAuth,
+  checkRole(["admin", "doctor", "nurse", "patient"]),
+  async (req, res) => {
+    req.query.role = "doctor";
+    req.query.limit = "100";
+    return fetchAllUsers(req, res);
+  },
 );
 userRouter.post(
   "/",

@@ -122,13 +122,61 @@ export interface invoice {
 export interface appointment {
   _id: string;
   patientId: string;
+  patientName?: string;
   doctorId: string;
+  doctorName?: string;
   nurseId?: string;
-  date: Date;
+  date: string;
   time: string;
   reason: string;
-  status: "scheduled" | "confirmed" | "completed" | "cancelled" | "in-progress";
+  status: "scheduled" | "confirmed" | "completed" | "cancelled";
   isVirtual: boolean;
-  meetingId: string; // Used as the LiveKit Room Name
-  createdAt: Date;
+  meetingId?: string;
+  meetingUrl?: string;
+  createdAt?: string;
+}
+
+export interface Medication {
+  _id: string;
+  name: string;
+  sku: string;
+  category: string;
+  stock: number;
+  unit: string;
+  unitPrice: number;
+  reorderLevel: number;
+  expiryDate?: string;
+}
+
+export interface Prescription {
+  _id: string;
+  patientId: string;
+  patientName: string;
+  doctorId: string;
+  doctorName: string;
+  medicationId: string;
+  medicationName: string;
+  dosage: string;
+  quantity: number;
+  unitPrice: number;
+  instructions?: string;
+  status: "pending" | "dispensed" | "cancelled";
+  dispensedBy?: string;
+  dispensedAt?: string;
+  createdAt: string;
+}
+
+export interface HospitalSettings {
+  _id?: string;
+  hospitalName: string;
+  tagline: string;
+  address: string;
+  phone: string;
+  email: string;
+  currency: string;
+  consultationFee: number;
+  xrayFee: number;
+  labTestFee: number;
+  fapshiConfigured?: boolean;
+  fapshiEnv?: string;
 }

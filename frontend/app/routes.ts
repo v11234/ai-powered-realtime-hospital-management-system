@@ -8,7 +8,6 @@ import {
 export default [
   index("routes/home.tsx"),
   route("login", "routes/Login.tsx"),
-  // you can use index or layout for nested routes
   layout("routes/protected/layout.tsx", [
     route("dashboard", "routes/protected/Dashboard.tsx"),
     route("admins", "routes/protected/Admins.tsx"),
@@ -18,5 +17,23 @@ export default [
     route("activities-log", "routes/protected/ActivitiesLog.tsx"),
     route("profile/:id", "routes/protected/Profile.tsx"),
     route("financial-history", "routes/protected/FinancialHistory.tsx"),
+    // Pharmacy
+    route("pharmacy/inventory", "routes/protected/PharmacyInventory.tsx"),
+    route("pharmacy/prescriptions", "routes/protected/PharmacyPrescriptions.tsx"),
+    route("pharmacy/dispense", "routes/protected/PharmacyDispense.tsx"),
+    // Laboratory
+    route("lab/requests", "routes/protected/LabRequests.tsx"),
+    route("lab/results", "routes/protected/LabResultsEntry.tsx"),
+    // Appointments & Telemedicine
+    route("appointments", "routes/protected/Telemedicine.tsx", {
+      id: "appointments",
+    }),
+    route("telemedicine", "routes/protected/Telemedicine.tsx", {
+      id: "telemedicine",
+    }),
+    // Admin Settings
+    route("settings/general", "routes/protected/SettingsGeneral.tsx"),
+    route("settings/roles", "routes/protected/SettingsRoles.tsx"),
+    route("settings/billing", "routes/protected/SettingsBilling.tsx"),
   ]),
 ] satisfies RouteConfig;

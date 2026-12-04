@@ -1,7 +1,28 @@
 import type { Request, Response } from "express";
+import mongoose from "mongoose";
 import LabResult from "../models/labResults";
 import { inngest } from "../inngest/client";
 import { logActivity } from "../lib/activity";
+
+export const getAllLabResults = async (_req: Request, res: Response) => {
+  try {
+    const results = await LabResult.find().sort({ createdAt: -1 }).lean();
+    const userCollection = mongoose.connection.collection("user");
+    const users = await userCollection
+      .find({}, { projection: { name: 1, email: 1, role: 1 } })
+      .toArray();
+    const userMap = new Map(users.map((u) => [u._id.toString(), u]));
+
+    const enriched = results.map((r: any) => ({
+      ...r,
+      patientInfo: userMap.get(String(r.patient)) || null,
+    }));
+    res.json(enriched);
+  } catch (error) {
+    console.error("Error fetching all lab results:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
 
 // Create a new lab result
 export const createLabResult = async (req: Request, res: Response) => {

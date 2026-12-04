@@ -28,7 +28,7 @@ const seedUsers: SeedUserInput[] = [
   // Admin
   {
     name: "Vanetti Junior",
-    email: "vanettijunior@gamil.com",
+    email: "vanettijunior@gmail.com",
     role: "admin",
     status: "active",
     department: "Administration",

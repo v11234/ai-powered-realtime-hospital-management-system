@@ -20,7 +20,11 @@ const Layout = () => {
 
     // 2. Find configuration for current path
     // We combine all arrays to search through everything
-    const allNavItems = [...navConfig.navMain];
+    const allNavItems = [
+      ...navConfig.navMain,
+      ...navConfig.navAdmin,
+      ...navConfig.navSecondary,
+    ];
     const currentRouteConfig = getRouteConfig(pathname, allNavItems);
 
     // 3. Check Permissions
@@ -54,9 +58,9 @@ const Layout = () => {
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset className="bg-card/50">
+      <SidebarInset className="bg-muted/30 min-w-0 overflow-x-hidden">
         <Header />
-        <main className="px-4 my-4">
+        <main className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
           <Outlet />
         </main>
       </SidebarInset>

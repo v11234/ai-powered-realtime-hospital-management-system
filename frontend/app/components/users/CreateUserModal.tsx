@@ -231,7 +231,7 @@ const CreateUserModal = ({ role, user, loading }: UserModalProps) => {
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-xl min-w-xl max-h-[98vh] overflow-y-auto card">
+      <DialogContent className="w-[95vw] sm:max-w-xl max-h-[90vh] overflow-y-auto card">
         <DialogHeader>
           <DialogTitle>
             {isEdit ? "Edit" : "Add New"} {roleLabel}
@@ -292,7 +292,7 @@ const CreateUserModal = ({ role, user, loading }: UserModalProps) => {
           {/* --- PATIENT FIELDS --- */}
           {role === "patient" && (
             <>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <CustomInput
                   control={form.control}
                   name="age"

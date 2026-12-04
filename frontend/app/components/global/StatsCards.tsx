@@ -129,10 +129,13 @@ const StatsCards = ({ data }: { data: User[] }) => {
   ];
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
       {statsData.map((stat, index) => (
-        <Card key={index} className="border-none shadow-sm rounded-lg card">
-          <CardContent className="p-6">
+        <Card
+          key={index}
+          className="shadow-sm hover:shadow-md transition-shadow rounded-xl card"
+        >
+          <CardContent className="p-4 sm:p-6">
             <div className="flex justify-between items-start mb-4">
               {/* Icon Box */}
               <div className={cn("p-3 rounded-2xl", stat.iconBg)}>

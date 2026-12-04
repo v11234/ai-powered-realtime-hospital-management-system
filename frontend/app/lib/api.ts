@@ -263,3 +263,158 @@ export const markAsRead = async (id: string) => {
   if (!res.ok) throw new Error("Failed to mark as read");
   return res.json();
 };
+
+// --- PHARMACY ---
+export const getMedications = async () => {
+  const res = await authFetch(`${API_URL}/pharmacy/medications`);
+  if (!res.ok) throw new Error("Failed to fetch medications");
+  return res.json();
+};
+
+export const createMedication = async (data: {
+  name: string;
+  sku: string;
+  category: string;
+  stock: number;
+  unit: string;
+  unitPrice: number;
+  reorderLevel?: number;
+  expiryDate?: string;
+}) => {
+  const res = await authFetch(`${API_URL}/pharmacy/medications`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to add medication");
+  }
+  return res.json();
+};
+
+export const updateMedicationStock = async ({
+  id,
+  stock,
+}: {
+  id: string;
+  stock: number;
+}) => {
+  const res = await authFetch(`${API_URL}/pharmacy/medications/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ stock }),
+  });
+  if (!res.ok) throw new Error("Failed to update stock");
+  return res.json();
+};
+
+export const getPrescriptions = async (status?: string) => {
+  const q = status ? `?status=${encodeURIComponent(status)}` : "";
+  const res = await authFetch(`${API_URL}/pharmacy/prescriptions${q}`);
+  if (!res.ok) throw new Error("Failed to fetch prescriptions");
+  return res.json();
+};
+
+export const createPrescription = async (data: {
+  patientId: string;
+  medicationId: string;
+  dosage: string;
+  quantity: number;
+  instructions?: string;
+}) => {
+  const res = await authFetch(`${API_URL}/pharmacy/prescriptions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to create prescription");
+  }
+  return res.json();
+};
+
+export const dispensePrescription = async (id: string) => {
+  const res = await authFetch(`${API_URL}/pharmacy/prescriptions/${id}/dispense`, {
+    method: "POST",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to dispense prescription");
+  }
+  return res.json();
+};
+
+// --- LABORATORY ---
+export const getAllLabResults = async () => {
+  const res = await authFetch(`${API_URL}/lab-results`);
+  if (!res.ok) throw new Error("Failed to fetch lab results");
+  return res.json();
+};
+
+// --- APPOINTMENTS / TELEMEDICINE ---
+export const getAppointments = async () => {
+  const res = await authFetch(`${API_URL}/appointments`);
+  if (!res.ok) throw new Error("Failed to fetch appointments");
+  return res.json();
+};
+
+export const getDoctorsList = async () => {
+  const res = await authFetch(`${API_URL}/users/doctors`);
+  if (!res.ok) throw new Error("Failed to fetch doctors");
+  return res.json();
+};
+
+export const createAppointment = async (data: {
+  patientId?: string;
+  doctorId: string;
+  date: string;
+  time: string;
+  reason: string;
+  isVirtual: boolean;
+}) => {
+  const res = await authFetch(`${API_URL}/appointments`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to book appointment");
+  }
+  return res.json();
+};
+
+export const updateAppointmentStatus = async ({
+  id,
+  status,
+}: {
+  id: string;
+  status: string;
+}) => {
+  const res = await authFetch(`${API_URL}/appointments/${id}/status`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+  });
+  if (!res.ok) throw new Error("Failed to update appointment status");
+  return res.json();
+};
+
+// --- SETTINGS ---
+export const getHospitalSettings = async () => {
+  const res = await authFetch(`${API_URL}/settings`);
+  if (!res.ok) throw new Error("Failed to fetch hospital settings");
+  return res.json();
+};
+
+export const updateHospitalSettings = async (data: Record<string, any>) => {
+  const res = await authFetch(`${API_URL}/settings`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error("Failed to update settings");
+  return res.json();
+};

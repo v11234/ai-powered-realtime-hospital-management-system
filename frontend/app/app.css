@@ -13,11 +13,15 @@
 
 html,
 body {
-  @apply bg-white dark:bg-gray-950;
+  @apply bg-background text-foreground antialiased overflow-x-hidden;
 
   @media (prefers-color-scheme: dark) {
     color-scheme: dark;
   }
+}
+
+.card {
+  @apply bg-card text-card-foreground border border-border/60 transition-shadow duration-200;
 }
 
 :root {

@@ -123,8 +123,8 @@ const Profile = () => {
     STATUS_CONFIG[profileUser.status as any] || STATUS_CONFIG["active"];
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 mt-6 pb-20">
-      <h1 className="text-3xl font-bold tracking-tight">
+    <div className="max-w-4xl mx-auto space-y-6 mt-2 sm:mt-4 pb-16">
+      <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
         {isViewingOwnProfile ? "My Profile" : `${profileUser.name}'s Profile`}
       </h1>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

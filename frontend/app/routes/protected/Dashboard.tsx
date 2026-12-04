@@ -1,6 +1,7 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth-client";
-import { getUsers } from "@/lib/api"; // Ensure these exist
+import { getUsers } from "@/lib/api";
 import Loader from "@/components/global/Loader";
 import { useNavigate } from "react-router";
 import type { Role } from "@/types";
@@ -11,7 +12,7 @@ import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import ActiveAssignmentsBoard from "@/components/dashboard/ActiveAssignmentsBoard";
 
 export function meta() {
-  return [{ title: "Dashboard" }];
+  return [{ title: "Dashboard | MedFlow AI" }];
 }
 
 export default function HMSDashboard() {
@@ -19,68 +20,79 @@ export default function HMSDashboard() {
   const navigate = useNavigate();
   const user = session?.user;
 
-  if (user?.role === "patient") {
-    navigate(`/profile/${session?.user.id}`); // 👈 Redirect user after login
-  }
+  useEffect(() => {
+    if (user?.role === "patient" && user.id) {
+      navigate(`/profile/${user.id}`, { replace: true });
+    }
+  }, [user?.role, user?.id, navigate]);
 
-  // Fetch users for StatsCards calculation
   const { data: userData, isLoading: isDataLoading } = useQuery({
     queryKey: ["patients"],
     queryFn: () => getUsers({ role: "patient", limit: 100 }),
+    enabled: Boolean(user && user.role !== "patient"),
   });
 
-  if (isAuthLoading || isDataLoading)
+  if (isAuthLoading || isDataLoading) {
     return (
-      <div className="w-full h-screen flex items-center justify-center">
+      <div className="w-full min-h-[60vh] flex items-center justify-center">
         <Loader label="Preparing Dashboard..." />
       </div>
     );
+  }
 
-  const isAdmin = user?.role === "admin";
-  const isMedicalStaff = ["doctor", "nurse"].includes(user?.role || "");
+  const isAdmin = user?.role === "admin" || user?.role === "superadmin";
 
   return (
-    <div className="space-y-8">
-      {/* 1. Welcome & Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-black tracking-tight">
+    <div className="space-y-6 sm:space-y-8">
+      {/* 1. Welcome & Quick Actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
             MedFlow Dashboard
           </h1>
-          <p className="text-slate-500 font-medium">
-            Welcome back, {user?.name}. Here's what's happening today.
+          <p className="text-sm text-muted-foreground">
+            Welcome back, {user?.name}. Here&apos;s what&apos;s happening today.
           </p>
         </div>
-        <QuickActions role={user?.role as Role} />
+        <div className="flex flex-wrap gap-2">
+          <QuickActions role={user?.role as Role} />
+        </div>
       </div>
 
-      {/* 2. Top Level Stats (The component we built earlier) */}
+      {/* 2. Top Level Stats */}
       <StatsCards data={userData?.res || []} />
 
       {/* 3. Main Grid Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* LEFT COLUMN (8 Units) */}
-        <div className="lg:col-span-8 space-y-8">
-          {/* Admin-Only: Financial Trends */}
-          {isAdmin && (
-            <section className="card p-6 rounded-xl shadow-sm">
-              <h3 className="text-lg font-bold mb-6">Revenue Overview</h3>
+      {isAdmin && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-8">
+            <section className="card p-4 sm:p-6 rounded-xl shadow-sm hover:shadow-md">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="text-base sm:text-lg font-bold">
+                    Revenue Overview
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Monthly settled hospital revenue (XAF)
+                  </p>
+                </div>
+              </div>
               <RevenueChart />
             </section>
-          )}
+          </div>
+          <div className="lg:col-span-4">
+            <section className="card p-4 sm:p-6 rounded-xl shadow-sm hover:shadow-md h-full">
+              <h3 className="text-base sm:text-lg font-bold mb-4">
+                Recent Activity
+              </h3>
+              <RecentActivity />
+            </section>
+          </div>
         </div>
-        {/* RIGHT COLUMN (4 Units) */}
-        {isAdmin && 
-        <div className="lg:col-span-4 space-y-8">
-          {/* Recent Activity (Lab results, admissions, payments) */}
-          <section className="card p-6 rounded-xl shadow-sm">
-            <h3 className="text-lg font-bold mb-4">Recent Activity</h3>
-            <RecentActivity />
-          </section>
-        </div>
-        }
-      </div>
-      <section className="card p-6 rounded-xl shadow-sm">
+      )}
+
+      {/* 4. Active Assignments Board */}
+      <section className="card p-4 sm:p-6 rounded-xl shadow-sm hover:shadow-md">
         <ActiveAssignmentsBoard />
       </section>
     </div>
