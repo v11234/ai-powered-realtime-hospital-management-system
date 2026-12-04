@@ -22,6 +22,9 @@ const CLERK_PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 function ClerkTokenBridge({ children }: { children: React.ReactNode }) {
   const { getToken } = useAuth();
 
+  // Register synchronously so the very first render's queries have getToken immediately
+  registerClerkTokenGetter(getToken);
+
   useEffect(() => {
     registerClerkTokenGetter(getToken);
   }, [getToken]);

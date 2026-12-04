@@ -29,8 +29,13 @@ const Layout = () => {
 
       if (!hasAccess) {
         toast.error("Unauthorized Access");
-        // Redirect to a safe page based on role, or just dashboard
-        navigate("/dashboard", { replace: true });
+        const safePath =
+          userRole === "patient" && session?.user?.id
+            ? `/profile/${session.user.id}`
+            : "/dashboard";
+        if (pathname !== safePath) {
+          navigate(safePath, { replace: true });
+        }
       }
     }
   }, [pathname, userRole, isPending, navigate]);

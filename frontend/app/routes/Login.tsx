@@ -1,9 +1,10 @@
 import type { Route } from "../+types/root";
-import { Activity } from "lucide-react";
+import { Activity, AlertCircle } from "lucide-react";
 import { Navigate } from "react-router";
-import { SignIn } from "@clerk/react";
+import { SignIn, useClerk } from "@clerk/react";
 import { authClient } from "@/lib/auth-client";
 import Loader from "@/components/global/Loader";
+import { Button } from "@/components/ui/button";
 
 export function meta({}: Route.MetaArgs) {
   return [
@@ -13,12 +14,19 @@ export function meta({}: Route.MetaArgs) {
 }
 
 const Login = () => {
-  const { data: session, isPending } = authClient.useSession();
+  const {
+    data: session,
+    isPending,
+    isSignedIn,
+    error,
+    refetch,
+  } = authClient.useSession();
+  const { signOut } = useClerk();
 
   if (isPending) {
     return (
       <div className="min-h-screen flex justify-center items-center">
-        <Loader label="Loading..." />
+        <Loader label="Signing you in..." />
       </div>
     );
   }
@@ -29,6 +37,30 @@ const Login = () => {
         ? `/profile/${session.user.id}`
         : "/dashboard";
     return <Navigate to={target} replace />;
+  }
+
+  if (isSignedIn && !session) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-background">
+        <div className="max-w-md w-full rounded-xl border bg-card p-6 text-center space-y-4 shadow-sm">
+          <AlertCircle className="mx-auto size-10 text-destructive" />
+          <h2 className="text-lg font-bold">Could not load your profile</h2>
+          <p className="text-sm text-muted-foreground">
+            {(error as Error)?.message ||
+              "Signed in with Clerk, but the backend /api/me request failed. Check that the backend is running and CLERK_SECRET_KEY is configured."}
+          </p>
+          <div className="flex gap-2 justify-center">
+            <Button onClick={() => refetch()}>Retry</Button>
+            <Button
+              variant="outline"
+              onClick={() => signOut({ redirectUrl: "/login" })}
+            >
+              Sign out
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (

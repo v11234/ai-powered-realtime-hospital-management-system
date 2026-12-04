@@ -9,6 +9,7 @@
     "start:server": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
     "seed": "tsx src/seed.ts",
+    "sync:clerk": "tsx src/syncClerkUsers.ts",
     "typecheck": "tsc --noEmit",
     "dev": "concurrently -c \"blue,magenta,cyan\" -n \"SERVER,NGROK,INNGEST\" \"npm run start:server\" \"npm run start:ngrok\" \"npm run start:inngest\""
   },
