@@ -1,8 +1,6 @@
 import type { Request, Response } from "express";
 import invoice from "../models/invoice";
-import { fromNodeHeaders } from "better-auth/node";
 import mongoose from "mongoose";
-import { auth } from "../lib/auth";
 import {
   initiateFapshiPayment,
   getFapshiPaymentStatus,
@@ -108,18 +106,16 @@ export const createCheckoutSession = async (req: Request, res: Response) => {
         .json({ message: "Invalid or already paid invoice" });
     }
 
-    // 2. Verify authenticated session
-    const session = await auth.api.getSession({
-      headers: fromNodeHeaders(req.headers),
-    });
+    // 2. Verify authenticated user (populated by requireAuth middleware)
+    const currentUser = (req as any).user;
 
-    if (!session) {
+    if (!currentUser) {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    const userRole = (session.user as any).role;
+    const userRole = currentUser.role;
     if (
-      userInvoice.patientId !== session.user.id &&
+      userInvoice.patientId !== currentUser.id &&
       userRole !== "admin" &&
       userRole !== "superadmin"
     ) {
@@ -131,8 +127,8 @@ export const createCheckoutSession = async (req: Request, res: Response) => {
     // 3. Initiate Fapshi hosted checkout (MTN MoMo & Orange Money - XAF)
     const fapshiCheckout = await initiateFapshiPayment({
       amount: Math.round(userInvoice.totalAmount),
-      email: session.user.email,
-      userId: session.user.id,
+      email: currentUser.email,
+      userId: currentUser.id,
       externalId: userInvoice._id.toString(),
       redirectUrl: `${process.env.FRONTEND_URL || "http://localhost:5173"}/profile/${userInvoice.patientId}?fapshi_invoice=${userInvoice._id.toString()}`,
       message: `Hospital Invoice #${userInvoice._id.toString().slice(-6)}`,

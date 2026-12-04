@@ -8,6 +8,7 @@
     "start:inngest": "npx inngest-cli@latest dev",
     "start:server": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
+    "seed": "tsx src/seed.ts",
     "typecheck": "tsc --noEmit",
     "dev": "concurrently -c \"blue,magenta,cyan\" -n \"SERVER,NGROK,INNGEST\" \"npm run start:server\" \"npm run start:ngrok\" \"npm run start:inngest\""
   },
@@ -22,13 +23,12 @@
     "typescript": "^5"
   },
   "dependencies": {
-    "@better-auth/mongo-adapter": "^1.5.3",
+    "@clerk/express": "^2.1.103",
     "@google/generative-ai": "^0.24.1",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/morgan": "^1.9.10",
-    "better-auth": "^1.5.5",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.3.1",

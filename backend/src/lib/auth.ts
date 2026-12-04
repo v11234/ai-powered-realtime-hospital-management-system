@@ -1,130 +1,114 @@
 import "dotenv/config";
-import { betterAuth } from "better-auth";
-import { mongodbAdapter } from "better-auth/adapters/mongodb";
-import { admin } from "better-auth/plugins";
-import { MongoClient } from "mongodb";
+import type { Request } from "express";
+import mongoose from "mongoose";
+import { clerkClient, clerkMiddleware, getAuth } from "@clerk/express";
 
-const client = new MongoClient(process.env.MONGO_URI || "");
-const db = client.db();
+export { clerkClient, clerkMiddleware, getAuth };
 
-const vercelUrl = process.env.VERCEL_URL
-  ? `https://${process.env.VERCEL_URL}`
-  : undefined;
+export interface AuthenticatedUser {
+  id: string;
+  _id: mongoose.Types.ObjectId;
+  clerkId: string;
+  name: string;
+  email: string;
+  image?: string | null;
+  role: string;
+  status: string;
+  banned?: boolean;
+  department?: string;
+  specialization?: string;
+  age?: string;
+  gender?: string;
+  bloodgroup?: string;
+  medicalHistory?: string;
+}
 
-const baseURL =
-  process.env.BETTER_AUTH_URL || vercelUrl || "http://localhost:5000";
+/**
+ * Resolves the authenticated Clerk user to their corresponding MongoDB `user` document.
+ * Auto-links existing MongoDB users by email on first sign-in (e.g. seeded admin/staff),
+ * or creates a new MongoDB patient record for brand-new Clerk sign-ups.
+ */
+export async function resolveMongoUser(
+  req: Request,
+): Promise<AuthenticatedUser | null> {
+  const { userId: clerkUserId } = getAuth(req);
+  if (!clerkUserId) {
+    return null;
+  }
 
-const trustedOrigins = Array.from(
-  new Set(
-    [
-      process.env.FRONTEND_URL,
-      process.env.BETTER_AUTH_URL,
-      vercelUrl,
-      "http://localhost:5173",
-      "http://localhost:5000",
-    ].filter((origin): origin is string => Boolean(origin)),
-  ),
-);
+  const collection = mongoose.connection.collection("user");
 
-export const auth = betterAuth({
-  database: mongodbAdapter(db),
-  baseURL,
-  trustedOrigins,
-  emailAndPassword: { enabled: true },
-  plugins: [
-    admin({
-      defaultRole: "patient",
-      // but we are going to work without it since will have a middleware to check permissions based on the role in the session
-      adminRole: ["admin", "superadmin"],
-    }),
-  ],
-  user: {
-    additionalFields: {
-      specialization: {
-        type: "string",
-        required: false, // Only for doctors
-      },
-      department: {
-        type: "string",
-        required: false,
-      },
-      gender: {
-        type: "string",
-        required: false,
-      },
-      bloodgroup: {
-        type: "string",
-        required: false,
-      },
-      medicalHistory: {
-        type: "string",
-        required: false,
-      },
-      age: {
-        type: "string",
-        required: false,
-      },
-      status: {
-        type: "string",
-        required: false,
-        defaultValue: "active",
-      },
-      prescriptions: {
-        type: "string[]",
-        required: false,
-      },
-      appointments: {
-        type: "string[]",
-      },
-    },
-  },
-});
+  // 1. Fast path: already linked by clerkId
+  let mongoUser = await collection.findOne({ clerkId: clerkUserId });
 
-// more advanced example with role-based access control using the admin plugin
-// admin({
-//       defaultRole: "patient",
-//       // Define the authorized roles for the admin plugin
-//       // This allows you to use authClient.admin.setRole() etc.
-//       adminRole: ["admin", "superadmin"],
+  if (!mongoUser) {
+    // 2. Fetch full user profile from Clerk
+    const clerkUser = await clerkClient.users.getUser(clerkUserId);
+    const primaryEmail =
+      clerkUser.emailAddresses.find(
+        (e) => e.id === clerkUser.primaryEmailAddressId,
+      )?.emailAddress || clerkUser.emailAddresses[0]?.emailAddress;
 
-//       // Fine-grained permissions (Statements)
-//       // This is helpful if you use auth.api.checkPermission() in your backend
-//       roles: {
-//         admin: {
-//           statements: [{ resource: "all", action: "all" }]
-//         },
-//         doctor: {
-//           statements: [
-//             { resource: "patient", action: "read" },
-//             { resource: "patient", action: "update" },
-//             { resource: "lab_results", action: "all" },
-//             { resource: "prescriptions", action: "all" }
-//           ]
-//         },
-//         nurse: {
-//           statements: [
-//             { resource: "patient", action: "read" },
-//             { resource: "vitals", action: "create" },
-//             { resource: "lab_results", action: "read" }
-//           ]
-//         },
-//         pharmacist: {
-//           statements: [
-//             { resource: "prescriptions", action: "read" },
-//             { resource: "billing", action: "all" }
-//           ]
-//         },
-//         lab_tech: {
-//           statements: [
-//             { resource: "lab_results", action: "create" },
-//             { resource: "lab_results", action: "update" }
-//           ]
-//         },
-//         patient: {
-//           statements: [
-//             { resource: "my_profile", action: "read" },
-//             { resource: "my_billing", action: "read" }
-//           ]
-//         }
-//       }
-//     })
+    const fullName =
+      [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ") ||
+      clerkUser.username ||
+      primaryEmail?.split("@")[0] ||
+      "User";
+
+    const metadataRole =
+      typeof clerkUser.publicMetadata?.role === "string"
+        ? clerkUser.publicMetadata.role
+        : undefined;
+
+    // 3. Try linking an existing MongoDB user by email (e.g. seeded admin/staff)
+    if (primaryEmail) {
+      mongoUser = await collection.findOne({
+        email: { $regex: new RegExp(`^${primaryEmail.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") },
+      });
+
+      if (mongoUser) {
+        const updates: Record<string, any> = {
+          clerkId: clerkUserId,
+          updatedAt: new Date(),
+        };
+        if (!mongoUser.image && clerkUser.imageUrl) {
+          updates.image = clerkUser.imageUrl;
+        }
+        await collection.updateOne({ _id: mongoUser._id }, { $set: updates });
+        mongoUser = { ...mongoUser, ...updates };
+      }
+    }
+
+    // 4. Otherwise create a brand-new MongoDB user record
+    if (!mongoUser) {
+      const now = new Date();
+      const newUserDoc = {
+        clerkId: clerkUserId,
+        name: fullName,
+        email: primaryEmail || "",
+        image: clerkUser.imageUrl || null,
+        role: metadataRole || "patient",
+        status: "active",
+        banned: false,
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      };
+      const inserted = await collection.insertOne(newUserDoc);
+      mongoUser = { _id: inserted.insertedId, ...newUserDoc };
+    }
+  }
+
+  return {
+    ...mongoUser,
+    id: mongoUser._id.toString(),
+    _id: mongoUser._id,
+    clerkId: mongoUser.clerkId || clerkUserId,
+    name: mongoUser.name || "User",
+    email: mongoUser.email || "",
+    image: mongoUser.image || null,
+    role: mongoUser.role || "patient",
+    status: mongoUser.status || "active",
+    banned: Boolean(mongoUser.banned),
+  };
+}

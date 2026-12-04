@@ -12,12 +12,13 @@ import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useMutation } from "@tanstack/react-query";
-import { authClient } from "@/lib/auth-client";
+import { useAuth } from "@clerk/react";
 import { createLabResult, deleteFile } from "@/lib/api";
 
 const XRayUploadModal = ({ patientId }: { patientId: string }) => {
   const [imageUrl, setImageUrl] = useState("");
   const [open, setOpen] = useState(false);
+  const { getToken } = useAuth();
   const form = useForm({ defaultValues: { bodyPart: "", notes: "" } });
 
   const mutation = useMutation({
@@ -75,11 +76,9 @@ const XRayUploadModal = ({ patientId }: { patientId: string }) => {
               setImageUrl(res[0].ufsUrl);
               toast.success("Image Uploaded successful");
             }}
-            headers={async () => {
-              const session = await authClient.getSession();
-              return {
-                Authorization: `Bearer ${session.data?.session.token}`,
-              };
+            headers={async (): Promise<Record<string, string>> => {
+              const token = await getToken();
+              return token ? { Authorization: `Bearer ${token}` } : {};
             }}
             onUploadError={(error: Error) => {
               toast.error(`ERROR! ${error.message}`);

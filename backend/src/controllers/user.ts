@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import type { Request, Response } from "express";
 import { logActivity } from "../lib/activity";
 import { inngest } from "../inngest/client";
+import { clerkClient } from "../lib/auth";
 
 export const getUserById = async (req: Request, res: Response) => {
   try {
@@ -163,6 +164,163 @@ export const admitPatient = async (req: Request, res: Response) => {
     res.json({ message: "Patient admission requested successfully" });
   } catch (error) {
     console.error("Error admitting patient:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+// Create user in Clerk + MongoDB (Admin / Medical Staff)
+export const createUser = async (req: Request, res: Response) => {
+  try {
+    const {
+      name,
+      email,
+      password,
+      role = "patient",
+      status,
+      specialization,
+      department,
+      age,
+      gender,
+      bloodgroup,
+      medicalHistory,
+    } = req.body;
+
+    if (!name || !email || !password) {
+      return res
+        .status(400)
+        .json({ message: "Name, email, and password are required" });
+    }
+
+    const nameParts = String(name).trim().split(/\s+/);
+    const firstName = nameParts[0] || name;
+    const lastName = nameParts.slice(1).join(" ") || undefined;
+
+    // 1. Create account in Clerk
+    const clerkUser = await clerkClient.users.createUser({
+      emailAddress: [email],
+      password,
+      firstName,
+      lastName,
+      publicMetadata: { role },
+    });
+
+    // 2. Insert corresponding hospital profile in MongoDB
+    const now = new Date();
+    const collection = mongoose.connection.collection("user");
+    const newUserDoc = {
+      clerkId: clerkUser.id,
+      name,
+      email,
+      image: clerkUser.imageUrl || null,
+      role,
+      status: status || (role === "patient" ? "admitted" : "active"),
+      banned: false,
+      emailVerified: true,
+      ...(specialization ? { specialization } : {}),
+      ...(department ? { department } : {}),
+      ...(age ? { age } : {}),
+      ...(gender ? { gender } : {}),
+      ...(bloodgroup ? { bloodgroup } : {}),
+      ...(medicalHistory ? { medicalHistory } : {}),
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const inserted = await collection.insertOne(newUserDoc);
+    const created = {
+      ...newUserDoc,
+      _id: inserted.insertedId,
+      id: inserted.insertedId.toString(),
+    };
+
+    const io = req.app.get("io");
+    if (io) {
+      io.emit("notify_user_created");
+    }
+
+    res.status(201).json({ user: created });
+  } catch (error: any) {
+    console.error("Error creating Clerk user:", error);
+    const clerkMsg =
+      error?.errors?.[0]?.longMessage ||
+      error?.errors?.[0]?.message ||
+      error?.message ||
+      "Failed to create user";
+    res.status(400).json({ message: clerkMsg });
+  }
+};
+
+export const banUser = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const queryId =
+      id?.length === 24 ? new mongoose.Types.ObjectId(id as string) : id;
+    const collection = mongoose.connection.collection("user");
+    const existing = await collection.findOne({ _id: queryId as any });
+    if (!existing) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    if (existing.clerkId) {
+      await clerkClient.users.banUser(existing.clerkId).catch(() => {});
+    }
+    await collection.updateOne(
+      { _id: existing._id },
+      { $set: { banned: true, updatedAt: new Date() } },
+    );
+
+    res.json({ message: "User banned successfully" });
+  } catch (error) {
+    console.error("Error banning user:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+export const unbanUser = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const queryId =
+      id?.length === 24 ? new mongoose.Types.ObjectId(id as string) : id;
+    const collection = mongoose.connection.collection("user");
+    const existing = await collection.findOne({ _id: queryId as any });
+    if (!existing) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    if (existing.clerkId) {
+      await clerkClient.users.unbanUser(existing.clerkId).catch(() => {});
+    }
+    await collection.updateOne(
+      { _id: existing._id },
+      { $set: { banned: false, updatedAt: new Date() } },
+    );
+
+    res.json({ message: "User unbanned successfully" });
+  } catch (error) {
+    console.error("Error unbanning user:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+export const deleteUser = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const queryId =
+      id?.length === 24 ? new mongoose.Types.ObjectId(id as string) : id;
+    const collection = mongoose.connection.collection("user");
+    const existing = await collection.findOne({ _id: queryId as any });
+    if (!existing) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    if (existing.clerkId) {
+      await clerkClient.users.deleteUser(existing.clerkId).catch(() => {});
+    }
+    await collection.deleteOne({ _id: existing._id });
+
+    res.json({ message: "User deleted successfully" });
+  } catch (error) {
+    console.error("Error deleting user:", error);
     res.status(500).json({ message: "Server error" });
   }
 };

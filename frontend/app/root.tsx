@@ -6,13 +6,28 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
+import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ClerkProvider, useAuth } from "@clerk/react";
 
 import type { Route } from "./+types/root";
 import "./app.css";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { ThemeProvider } from "./components/provider/theme";
 import ToastProvider from "./components/provider/toast";
+import { registerClerkTokenGetter } from "./lib/api";
+
+const CLERK_PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+
+function ClerkTokenBridge({ children }: { children: React.ReactNode }) {
+  const { getToken } = useAuth();
+
+  useEffect(() => {
+    registerClerkTokenGetter(getToken);
+  }, [getToken]);
+
+  return <>{children}</>;
+}
 
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -72,12 +87,31 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  const queryClient = new QueryClient();
+  const [queryClient] = useState(() => new QueryClient());
+
+  if (!CLERK_PUBLISHABLE_KEY) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 text-center">
+        <div className="max-w-md space-y-2 border rounded-xl p-6">
+          <h1 className="text-xl font-bold">Clerk Not Configured</h1>
+          <p className="text-sm text-muted-foreground">
+            Set <code>VITE_CLERK_PUBLISHABLE_KEY</code> in{" "}
+            <code>frontend/.env</code> (and in Vercel Environment Variables),
+            then restart or redeploy.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <Outlet />
-    </QueryClientProvider>
+    <ClerkProvider publishableKey={CLERK_PUBLISHABLE_KEY}>
+      <ClerkTokenBridge>
+        <QueryClientProvider client={queryClient}>
+          <Outlet />
+        </QueryClientProvider>
+      </ClerkTokenBridge>
+    </ClerkProvider>
   );
 }
 

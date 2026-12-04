@@ -15,10 +15,10 @@ import { Bell, UserPlus, Activity, AlertCircle, FileText } from "lucide-react";
 import { socket } from "@/lib/socket";
 import { cn } from "@/lib/utils";
 import { fetchNotifications, markAsRead } from "@/lib/api";
-import type { User } from "better-auth";
+import type { SessionUser } from "@/lib/auth-client";
 import type { Notification } from "@/types";
 
-export default function Notifications({ user }: { user: User }) {
+export default function Notifications({ user }: { user: SessionUser }) {
   // 1. Fetch Notifications
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["notifications", user.id],

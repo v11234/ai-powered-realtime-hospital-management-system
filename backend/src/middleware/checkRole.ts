@@ -1,9 +1,9 @@
-import { auth } from "../lib/auth";
-import { fromNodeHeaders } from "better-auth/node";
 import type { Request, Response, NextFunction } from "express";
+import { resolveMongoUser } from "../lib/auth";
 
 export type Role =
   | "all"
+  | "superadmin"
   | "admin"
   | "doctor"
   | "nurse"
@@ -14,25 +14,25 @@ export type Role =
 export const checkRole = (allowedRoles: Role[]) => {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const session = await auth.api.getSession({
-        headers: fromNodeHeaders(req.headers),
-      });
+      const user = (req as any).user || (await resolveMongoUser(req));
 
-      if (!session) {
+      if (!user) {
         return res.status(401).json({ message: "Unauthorized" });
       }
 
-      // Check if the user's role is in the allowed list
-      // Note: The admin plugin adds the 'role' field to the user object
-      const userRole = (session.user as any).role;
+      const userRole = user.role as Role;
+      const isAllowed =
+        allowedRoles.includes("all") ||
+        allowedRoles.includes(userRole) ||
+        (userRole === "superadmin" && allowedRoles.includes("admin"));
 
-      if (!allowedRoles.includes(userRole)) {
+      if (!isAllowed) {
         return res
           .status(403)
           .json({ message: "Forbidden: Insufficient Permissions" });
       }
 
-      (req as any).user = session.user;
+      (req as any).user = user;
       next();
     } catch (error) {
       console.error("Error checking role:", error);

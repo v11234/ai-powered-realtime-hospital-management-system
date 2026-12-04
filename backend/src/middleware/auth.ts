@@ -1,6 +1,5 @@
-import { auth } from "../lib/auth";
-import { fromNodeHeaders } from "better-auth/node";
 import type { Request, Response, NextFunction } from "express";
+import { resolveMongoUser } from "../lib/auth";
 
 export const requireAuth = async (
   req: Request,
@@ -8,16 +7,17 @@ export const requireAuth = async (
   next: NextFunction,
 ) => {
   try {
-    const session = await auth.api.getSession({
-      headers: fromNodeHeaders(req.headers),
-    });
+    const user = await resolveMongoUser(req);
 
-    if (!session) {
+    if (!user) {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    (req as any).session = session; // Attach session to request object
-    (req as any).user = session.user; // Attach user to request object
+    if (user.banned) {
+      return res.status(403).json({ message: "Account is banned" });
+    }
+
+    (req as any).user = user;
     next();
   } catch (error) {
     console.error("Authentication error:", error);

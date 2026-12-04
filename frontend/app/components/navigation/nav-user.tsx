@@ -25,7 +25,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { authClient } from "@/lib/auth-client";
+import { useClerk } from "@clerk/react";
 import { toast } from "sonner";
 
 export function NavUser({
@@ -38,20 +38,16 @@ export function NavUser({
   };
 }) {
   const { isMobile } = useSidebar();
+  const { signOut } = useClerk();
 
   // logout
   const logout = async () => {
-    await authClient.signOut({
-      fetchOptions: {
-        onSuccess: () => {
-          toast.success("Logged out successfully");
-          window.location.href = "login";
-        },
-        onError: () => {
-          toast.error("Error Occurred while logging out");
-        },
-      },
-    });
+    try {
+      await signOut({ redirectUrl: "/login" });
+      toast.success("Logged out successfully");
+    } catch {
+      toast.error("Error occurred while logging out");
+    }
   };
 
   return (

@@ -1,15 +1,138 @@
-import { createAuthClient } from "better-auth/react";
-import { adminClient } from "better-auth/client/plugins";
+import { useAuth, useUser } from "@clerk/react";
+import { useQuery } from "@tanstack/react-query";
+import { API_URL, authFetch } from "./api";
 
-const BASE_URL =
-  import.meta.env.VITE_API_URL ??
-  (import.meta.env.DEV
-    ? "http://localhost:5000"
-    : typeof window !== "undefined"
-      ? window.location.origin
-      : "");
+export interface SessionUser {
+  id: string;
+  _id?: string;
+  clerkId?: string;
+  name: string;
+  email: string;
+  image?: string | null;
+  role: string;
+  status?: string;
+  banned?: boolean;
+  department?: string;
+  specialization?: string;
+  age?: string;
+  gender?: string;
+  bloodgroup?: string;
+  medicalHistory?: string;
+}
 
-export const authClient = createAuthClient({
-  baseURL: BASE_URL,
-  plugins: [adminClient()],
-});
+export interface AppSession {
+  user: SessionUser;
+}
+
+async function fetchMe(): Promise<AppSession | null> {
+  const res = await authFetch(`${API_URL}/me`);
+  if (!res.ok) return null;
+  const data = await res.json();
+  return data?.user ? { user: data.user } : null;
+}
+
+export const authClient = {
+  /**
+   * React hook backed by Clerk + MongoDB `/api/me` so every component
+   * receives the user's MongoDB `id`, `role`, and hospital profile fields.
+   */
+  useSession() {
+    const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
+    const { isLoaded: isUserLoaded, user: clerkUser } = useUser();
+
+    const clerkReady = isAuthLoaded && isUserLoaded;
+
+    const { data, isLoading } = useQuery({
+      queryKey: ["auth-me", clerkUser?.id],
+      queryFn: fetchMe,
+      enabled: clerkReady && Boolean(isSignedIn),
+      staleTime: 60 * 1000,
+      retry: 1,
+    });
+
+    const isPending = !clerkReady || (Boolean(isSignedIn) && isLoading);
+
+    return {
+      data: isSignedIn ? (data ?? null) : null,
+      isPending,
+    };
+  },
+
+  async getSession(): Promise<{ data: AppSession | null }> {
+    const session = await fetchMe();
+    return { data: session };
+  },
+
+  admin: {
+    async createUser(params: {
+      name: string;
+      email: string;
+      password: string;
+      role?: string;
+      data?: Record<string, any>;
+    }) {
+      const res = await authFetch(`${API_URL}/users`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(params.data || {}),
+          name: params.name,
+          email: params.email,
+          password: params.password,
+          role: params.role || params.data?.role || "patient",
+        }),
+      });
+
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          data: null,
+          error: new Error(body?.message || "Failed to create user"),
+        };
+      }
+      return { data: body, error: null };
+    },
+
+    async banUser({ userId }: { userId: string }) {
+      const res = await authFetch(`${API_URL}/users/${userId}/ban`, {
+        method: "POST",
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          data: null,
+          error: new Error(body?.message || "Failed to ban user"),
+        };
+      }
+      return { data: body, error: null };
+    },
+
+    async unbanUser({ userId }: { userId: string }) {
+      const res = await authFetch(`${API_URL}/users/${userId}/unban`, {
+        method: "POST",
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          data: null,
+          error: new Error(body?.message || "Failed to unban user"),
+        };
+      }
+      return { data: body, error: null };
+    },
+
+    async removeUser({ userId }: { userId: string }) {
+      const res = await authFetch(`${API_URL}/users/${userId}`, {
+        method: "DELETE",
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          data: null,
+          error: new Error(body?.message || "Failed to delete user"),
+        };
+      }
+      return { data: body, error: null };
+    },
+  },
+};

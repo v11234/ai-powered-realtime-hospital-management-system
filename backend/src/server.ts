@@ -8,12 +8,11 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import morgan from "morgan";
-import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { serve } from "inngest/express";
 import { createServer } from "http";
 
 import { connectDB } from "./config/db";
-import { auth } from "./lib/auth";
+import { clerkMiddleware, resolveMongoUser } from "./lib/auth";
 import userRouter from "./routes/user";
 import activityLogRouter from "./routes/activity";
 import { inngest } from "./inngest/client";
@@ -111,17 +110,25 @@ if (process.env.NODE_ENV === "development") {
   app.use(morgan("dev"));
 }
 
+// Clerk authentication middleware (reads session cookie or Authorization: Bearer <token>)
+app.use(clerkMiddleware());
+
 // Basic route for testing
 app.get("/", (req: Request, res: Response) => {
   res.send("Hello from the backend!");
 });
 
-app.all("/api/auth/*splat", toNodeHandler(auth));
 app.get("/api/me", async (req, res) => {
-  const session = await auth.api.getSession({
-    headers: fromNodeHeaders(req.headers),
-  });
-  return res.json(session);
+  try {
+    const user = await resolveMongoUser(req);
+    if (!user) {
+      return res.status(401).json({ user: null });
+    }
+    return res.json({ user });
+  } catch (error) {
+    console.error("Error resolving /api/me:", error);
+    return res.status(500).json({ message: "Failed to resolve user" });
+  }
 });
 app.use("/api/users", userRouter);
 app.use("/api/activity-logs", activityLogRouter);
