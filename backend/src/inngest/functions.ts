@@ -7,6 +7,7 @@ import labResults from "../models/labResults";
 import invoice from "../models/invoice";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_KEY!);
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 export const admitPatient = inngest.createFunction(
   { id: "admit-patient" },
@@ -48,7 +49,7 @@ export const admitPatient = inngest.createFunction(
     const aiAssignment = await step.run("ai-triage", async () => {
       // model
       const model = genAI.getGenerativeModel({
-        model: "gemini-3-flash-preview",
+        model: GEMINI_MODEL,
         generationConfig: { responseMimeType: "application/json" },
       });
       //  patient data
@@ -152,7 +153,7 @@ export const analyzeXRayJob = inngest.createFunction(
     const aiAnalysis = await step.run("call-gemini", async () => {
       // gemini-1.5-flash is fast and excellent at multimodal (image) tasks
       const model = genAI.getGenerativeModel({
-        model: "gemini-3-flash-preview",
+        model: GEMINI_MODEL,
       });
 
       const prompt = `You are an expert AI radiologist. Analyze this ${bodyPart} x-ray image. Provide a structured response: \n1. Key Findings\n2. Potential Abnormalities\n3. Summary.\nKeep it clinical, concise, and end with a disclaimer.`;

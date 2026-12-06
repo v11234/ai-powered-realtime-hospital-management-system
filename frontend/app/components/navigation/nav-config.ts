@@ -11,6 +11,7 @@ import {
   LifeBuoy,
   Send,
   ReceiptCent,
+  Sparkles,
 } from "lucide-react";
 
 export interface NavItem {
@@ -39,7 +40,15 @@ export const navConfig: {
       items: [
         { title: "Overview", url: "/dashboard" },
         { title: "Activities Log", url: "/activities-log" },
+        { title: "AI Clinical Assistant", url: "/ai-assistant" },
       ],
+    },
+    {
+      title: "MedFlow AI",
+      url: "/ai-assistant",
+      icon: Sparkles,
+      allowedRoles: ["admin", "doctor", "nurse", "pharmacist", "lab_tech"],
+      items: [{ title: "AI Assistant & Triage", url: "/ai-assistant" }],
     },
     {
       title: "Administrators",

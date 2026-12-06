@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getAllLabResults, updateLabResult } from "@/lib/api";
+import { getAllLabResults, updateLabResult, analyzeLabWithAi } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import Loader from "@/components/global/Loader";
-import { FlaskConical, CheckCircle2 } from "lucide-react";
+import { FlaskConical, CheckCircle2, Sparkles, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 export function meta() {
@@ -34,6 +34,15 @@ export default function LabResultsEntry() {
     }) => updateLabResult({ id, data: { doctorNotes, status } }),
     onSuccess: () => {
       toast.success("Lab result saved");
+      queryClient.invalidateQueries({ queryKey: ["all-lab-results"] });
+    },
+    onError: (err: any) => toast.error(err.message),
+  });
+
+  const aiMutation = useMutation({
+    mutationFn: analyzeLabWithAi,
+    onSuccess: () => {
+      toast.success("Gemini AI analysis completed!");
       queryClient.invalidateQueries({ queryKey: ["all-lab-results"] });
     },
     onError: (err: any) => toast.error(err.message),
@@ -111,7 +120,21 @@ export default function LabResultsEntry() {
                       setNotesMap({ ...notesMap, [r._id]: e.target.value })
                     }
                   />
-                  <div className="flex justify-end gap-2">
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="gap-1"
+                      disabled={aiMutation.isPending}
+                      onClick={() => aiMutation.mutate(r._id)}
+                    >
+                      {aiMutation.isPending ? (
+                        <Loader2 className="animate-spin size-3.5" />
+                      ) : (
+                        <Sparkles size={14} />
+                      )}
+                      Analyze with AI
+                    </Button>
                     <Button
                       size="sm"
                       variant="outline"

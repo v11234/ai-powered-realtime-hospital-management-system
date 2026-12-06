@@ -35,5 +35,7 @@ export default [
     route("settings/general", "routes/protected/SettingsGeneral.tsx"),
     route("settings/roles", "routes/protected/SettingsRoles.tsx"),
     route("settings/billing", "routes/protected/SettingsBilling.tsx"),
+    // MedFlow AI Assistant & Instant Triage
+    route("ai-assistant", "routes/protected/AiAssistant.tsx"),
   ]),
 ] satisfies RouteConfig;

@@ -27,6 +27,7 @@ import invoiceRouter from "./routes/invoice";
 import pharmacyRouter from "./routes/pharmacy";
 import appointmentRouter from "./routes/appointment";
 import settingsRouter from "./routes/settings";
+import aiRouter from "./routes/ai";
 import { getIO, initSocket } from "./lib/socket";
 import { uploadRouter } from "./lib/uploadthing";
 import { createRouteHandler } from "uploadthing/express";
@@ -141,6 +142,7 @@ app.use("/api/invoices", invoiceRouter);
 app.use("/api/pharmacy", pharmacyRouter);
 app.use("/api/appointments", appointmentRouter);
 app.use("/api/settings", settingsRouter);
+app.use("/api/ai", aiRouter);
 // inngest API route
 app.use(
   "/api/inngest",

@@ -418,3 +418,44 @@ export const updateHospitalSettings = async (data: Record<string, any>) => {
   if (!res.ok) throw new Error("Failed to update settings");
   return res.json();
 };
+
+// --- GEMINI AI ---
+export const askAiAssistant = async (data: {
+  prompt: string;
+  patientId?: string;
+}) => {
+  const res = await authFetch(`${API_URL}/ai/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.message || "AI request failed");
+  return body as { reply: string };
+};
+
+export const runAiTriage = async ({
+  patientId,
+  admissionReason,
+}: {
+  patientId: string;
+  admissionReason?: string;
+}) => {
+  const res = await authFetch(`${API_URL}/ai/triage/${patientId}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ admissionReason }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.message || "AI triage failed");
+  return body;
+};
+
+export const analyzeLabWithAi = async (labResultId: string) => {
+  const res = await authFetch(`${API_URL}/ai/analyze-lab/${labResultId}`, {
+    method: "POST",
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.message || "AI lab analysis failed");
+  return body;
+};
